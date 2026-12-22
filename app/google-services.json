@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "420542652520-qnfv0fvlni7c6hqh3fgfjhb1tknaifnm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.workledger.mkrpqt",
+            "certificate_hash": "eea8b600675988c7c257b839a6cbd7071fd3a34b"
+          }
+        },
+        {
           "client_id": "420542652520-gnqcef0b5p9t218jj6q66p7q9c7df9be.apps.googleusercontent.com",
           "client_type": 3
         }
