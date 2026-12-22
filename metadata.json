@@ -1,0 +1,6 @@
+{
+  "name": "WorkLedger",
+  "description": "Mobile-first Attendance Planner, Daily Income/Expense, and Lending/Borrowing Tracker with Google Sign-In cloud backup and JSON export/import.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

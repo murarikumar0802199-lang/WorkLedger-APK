@@ -1,0 +1,248 @@
+{
+  "entities": {
+    "AttendanceRecord": {
+      "title": "Attendance Record",
+      "description": "Single day attendance status, holiday flag, overtime hours, tardy minutes, workplace tag, and daily note.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO date string yyyy-MM-dd matching the document ID."
+        },
+        "leaveType": {
+          "type": "string",
+          "enum": ["NONE", "VACATION", "SICK", "EMERGENCY"],
+          "description": "Primary leave category for the day."
+        },
+        "leaveDuration": {
+          "type": "string",
+          "enum": ["FULL", "HALF"],
+          "description": "Full-day or half-day leave duration."
+        },
+        "holiday": {
+          "type": "string",
+          "enum": ["NONE", "FULL", "HALF"],
+          "description": "Holiday marker status for the day."
+        },
+        "overtimeHours": {
+          "type": "number",
+          "description": "Overtime hours logged (0 to 24)."
+        },
+        "tardyMinutes": {
+          "type": "integer",
+          "description": "Tardy minutes logged (0 to 1440)."
+        },
+        "workplace": {
+          "type": "string",
+          "enum": ["NONE", "OFFICE", "HOME", "COWORK", "FIELD", "TRIP"],
+          "description": "PRO workplace location tag."
+        },
+        "note": {
+          "type": "string",
+          "description": "PRO daily work note (max 1000 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "date",
+        "leaveType",
+        "leaveDuration",
+        "holiday",
+        "overtimeHours",
+        "tardyMinutes",
+        "workplace",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FinanceEntry": {
+      "title": "Finance Entry",
+      "description": "Daily income or expense transaction entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO date string yyyy-MM-dd."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["INCOME", "EXPENSE"],
+          "description": "Transaction direction."
+        },
+        "category": {
+          "type": "string",
+          "description": "Transaction category label (1 to 50 chars)."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive transaction amount."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note (max 500 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "date",
+        "type",
+        "category",
+        "amount",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LendingEntry": {
+      "title": "Lending Entry",
+      "description": "Personal lending (to receive) or borrowing (to pay) ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO date string yyyy-MM-dd."
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["LENT", "BORROWED"],
+          "description": "LENT means money to receive; BORROWED means money to pay."
+        },
+        "personName": {
+          "type": "string",
+          "description": "Name of person involved (1 to 80 chars)."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive monetary amount."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Optional ISO date string yyyy-MM-dd or empty string."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note (max 500 chars)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "SETTLED"],
+          "description": "Settlement status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "date",
+        "direction",
+        "personName",
+        "amount",
+        "dueDate",
+        "note",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserSettings": {
+      "title": "User Settings",
+      "description": "User currency and workday preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "currencyCode": {
+          "type": "string",
+          "description": "ISO currency code e.g. INR."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "description": "Currency symbol e.g. ₹."
+        },
+        "defaultWorkHoursPerDay": {
+          "type": "number",
+          "description": "Standard daily work hours (0.5 to 24)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "currencyCode",
+        "currencySymbol",
+        "defaultWorkHoursPerDay",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/attendance/{dateKey}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Per-user attendance entries keyed by yyyy-MM-dd."
+    },
+    "/users/{userId}/finance/{entryId}": {
+      "schema": { "$ref": "#/entities/FinanceEntry" },
+      "description": "Per-user daily income and expense entries."
+    },
+    "/users/{userId}/lending/{entryId}": {
+      "schema": { "$ref": "#/entities/LendingEntry" },
+      "description": "Per-user lending and borrowing ledger entries."
+    },
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Per-user preferences document (settings)."
+    }
+  }
+}
