@@ -35,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.auth.attemptAutoSignIn
 import com.example.auth.signOutUser
 import com.example.data.AppDate
 import com.example.data.AppTab
@@ -101,18 +100,7 @@ private fun WorkLedgerRootApp() {
     onDispose { Firebase.auth.removeAuthStateListener(listener) }
   }
 
-  LaunchedEffect(Unit) {
-    if (currentUser == null) {
-      attemptAutoSignIn(
-        context = context,
-        credentialManager = credentialManager,
-        onAuthSuccess = { currentUser = Firebase.auth.currentUser },
-        onUnauthenticated = {},
-        scope = scope,
-      )
-    }
-  }
-
+  // Firebase restores existing sessions. Only the button should open the account picker.
   val user = currentUser
   if (user == null) {
     AuthScreen(
