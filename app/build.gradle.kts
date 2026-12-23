@@ -10,14 +10,14 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(37) { minorApiLevel = 0 } }
+  compileSdk { version = release(36) { minorApiLevel = 0 } }
 
   defaultConfig {
     applicationId = "com.aistudio.workledger.mkrpqt"
     minSdk = 24
-    targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    targetSdk = 36
+    versionCode = 4
+    versionName = "1.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -50,6 +50,7 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      if (rootProject.file("debug.keystore").exists()) signingConfig = signingConfigs.getByName("debugConfig")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
     }
@@ -82,6 +83,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {
+  implementation("androidx.work:work-runtime-ktx:2.10.1")
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)

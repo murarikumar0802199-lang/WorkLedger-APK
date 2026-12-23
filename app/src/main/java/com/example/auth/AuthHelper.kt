@@ -21,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
@@ -30,61 +31,53 @@ tailrec fun Context?.findActivity(): Activity? = when (this) {
   else -> null
 }
 
-/**
- * Silent startup auto sign-in using GetGoogleIdOption (one option per request).
- */
-fun attemptAutoSignIn(
-  context: Context,
-  credentialManager: CredentialManager,
-  onAuthSuccess: () -> Unit,
-  onUnauthenticated: () -> Unit,
-  scope: CoroutineScope,
-) {
-  if (Firebase.auth.currentUser != null) {
-    onAuthSuccess()
-    return
+internal fun googleRequest(webClient: String, explicitButton: Boolean): GetCredentialRequest {
+  require(webClient.endsWith(".apps.googleusercontent.com"))
+  val builder = GetCredentialRequest.Builder()
+  if (explicitButton) {
+    builder.addCredentialOption(GetSignInWithGoogleOption.Builder(webClient).build())
+  } else {
+    builder.addCredentialOption(GetGoogleIdOption.Builder()
+      .setServerClientId(webClient)
+      .setFilterByAuthorizedAccounts(false)
+      .setAutoSelectEnabled(false)
+      .build())
   }
-  val activity = context.findActivity() ?: run {
-    onUnauthenticated()
-    return
-  }
-  val clientId = try {
-    context.getString(R.string.default_web_client_id)
-  } catch (_: Exception) {
-    onUnauthenticated()
-    return
-  }
+  return builder.build()
+}
 
-  val googleIdOption = GetGoogleIdOption.Builder()
-    .setFilterByAuthorizedAccounts(true)
-    .setServerClientId(clientId)
-    .setAutoSelectEnabled(true)
-    .build()
-  val request = GetCredentialRequest.Builder()
-    .addCredentialOption(googleIdOption)
-    .build()
-
-  scope.launch {
-    try {
-      val cred = credentialManager.getCredential(activity, request).credential
-      if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-        val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-        Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-        onAuthSuccess()
-      } else {
-        onUnauthenticated()
-      }
-    } catch (e: CancellationException) {
-      throw e
-    } catch (_: Exception) {
-      onUnauthenticated()
-    }
+internal suspend fun completeGoogleLogin(
+  pick: suspend () -> String,
+  exchange: suspend (String) -> Boolean,
+  onVerifying: () -> Unit,
+): String? {
+  var stage = "GOOGLE"
+  return try {
+    val token = kotlinx.coroutines.withTimeout(120_000L) { pick() }
+    if (token.isBlank()) return "GOOGLE_TOKEN • Google से पहचान नहीं मिली। दूसरा तरीका चुनें।"
+    stage = "FIREBASE"
+    onVerifying()
+    val session = kotlinx.coroutines.withTimeout(45_000L) { exchange(token) }
+    if (session) null else "FIREBASE_SESSION • Google खाता मिला, पर सत्र नहीं बना।"
+  } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+    "$stage TIMEOUT • जवाब नहीं मिला। इंटरनेट जाँचकर फिर कोशिश करें।"
+  } catch (e: CancellationException) {
+    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+    "$stage CANCELLED • अनुरोध अधूरा रहा। दूसरा तरीका चुनें।"
+  } catch (e: GetCredentialCancellationException) {
+    "GOOGLE_CANCELLED • खाते की अनुमति पूरी नहीं हुई। दूसरा तरीका चुनें।"
+  } catch (e: androidx.credentials.exceptions.NoCredentialException) {
+    "GOOGLE_ACCOUNT • उपलब्ध Google खाता नहीं मिला। दूसरा तरीका चुनें या फ़ोन की सेटिंग में Google खाता जोड़ें।"
+  } catch (e: com.google.firebase.FirebaseNetworkException) {
+    "FIREBASE_NETWORK • कनेक्शन नहीं हुआ। इंटरनेट जाँचें।"
+  } catch (e: com.google.firebase.auth.FirebaseAuthException) {
+    "FIREBASE • ${e.errorCode} • Google खाते का सत्यापन पूरा नहीं हुआ।"
+  } catch (e: Exception) {
+    val code = Regex("""\b\d{1,6}:""").find(e.message.orEmpty())?.value.orEmpty()
+    "$stage • ${e.javaClass.simpleName} $code • लॉगिन अधूरा है। फिर कोशिश करें।"
   }
 }
 
-/**
- * Interactive Google Sign-In using GetSignInWithGoogleOption (one option per request).
- */
 fun onGoogleSignInClicked(
   context: Context,
   credentialManager: CredentialManager,
@@ -92,42 +85,27 @@ fun onGoogleSignInClicked(
   onAuthError: (String) -> Unit,
   scope: CoroutineScope,
   onAuthCancelled: () -> Unit = {},
+  explicitButton: Boolean = false,
+  onVerifying: () -> Unit = {},
 ) {
-  val activity = context.findActivity() ?: run {
-    onAuthError("Unable to launch Google Sign-In without an Activity context.")
-    return
-  }
-  val clientId = try {
-    context.getString(R.string.default_web_client_id)
-  } catch (_: Exception) {
-    onAuthError("Google Sign-In configuration missing: default_web_client_id not found.")
-    return
-  }
-
-  val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
-  val request = GetCredentialRequest.Builder()
-    .addCredentialOption(signInOption)
-    .build()
-
+  val activity = context.findActivity() ?: return onAuthError("GOOGLE_ACTIVITY • ऐप दोबारा खोलें।")
   scope.launch {
-    try {
-      val cred = credentialManager.getCredential(activity, request).credential
-      if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-        val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-        Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-        onAuthSuccess()
-      } else {
-        onAuthError("Unexpected credential type received.")
-      }
-    } catch (e: GetCredentialCancellationException) {
-      Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-      onAuthCancelled()
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      Log.e("Auth", "Google Sign-In failed", e)
-      onAuthError(e.localizedMessage ?: "Sign-in failed. Please try again.")
-    }
+    val error = completeGoogleLogin(
+      pick = {
+        val request = googleRequest(activity.getString(R.string.default_web_client_id),explicitButton)
+        val cred = credentialManager.getCredential(activity,request).credential
+        require(cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
+        GoogleIdTokenCredential.createFrom(cred.data).idToken
+      },
+      exchange = { token ->
+        val auth = Firebase.auth
+        val result = auth.signInWithCredential(GoogleAuthProvider.getCredential(token,null)).await()
+        val uid = result.user?.uid
+        uid != null && auth.currentUser?.uid == uid
+      },
+      onVerifying = onVerifying,
+    )
+    if (error == null) onAuthSuccess() else onAuthError(error)
   }
 }
 

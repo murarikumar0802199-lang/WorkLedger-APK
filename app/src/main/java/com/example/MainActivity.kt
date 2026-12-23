@@ -35,13 +35,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.auth.attemptAutoSignIn
 import com.example.auth.signOutUser
 import com.example.data.AppDate
 import com.example.data.AppTab
 import com.example.data.DateUtil
 import com.example.data.WorkLedgerRepository
-import com.example.ui.AuthScreen
+import com.example.data.DeviceLedger
+import com.example.data.LOCAL_PROFILE
+import com.example.auth.onGoogleSignInClicked
 import com.example.ui.WorkLedgerViewModel
 import com.example.ui.components.AdBannerSlot
 import com.example.ui.components.WorkLedgerBottomBar
@@ -62,8 +63,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+  var taskRequest by mutableStateOf<Pair<String, Long>?>(null)
+  private fun checkTaskIntent(input: android.content.Intent) {
+    val date = input.getStringExtra("taskDate") ?: return
+    val formatter = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+    formatter.isLenient = false
+    if (date.length == 10 && runCatching { formatter.format(formatter.parse(date)!!) }.getOrNull() == date)
+      taskRequest = date to System.nanoTime()
+  }
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    checkTaskIntent(intent)
+  }
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (savedInstanceState == null) checkTaskIntent(intent)
     enableEdgeToEdge()
     setContent {
       WorkLedgerTheme {
@@ -88,27 +102,43 @@ private fun WorkLedgerRootApp() {
     onDispose { Firebase.auth.removeAuthStateListener(listener) }
   }
 
-  LaunchedEffect(Unit) {
-    if (currentUser == null) {
-      attemptAutoSignIn(
-        context = context,
-        credentialManager = credentialManager,
-        onAuthSuccess = { currentUser = Firebase.auth.currentUser },
-        onUnauthenticated = {},
-        scope = scope,
-      )
-    }
-  }
-
+  // Firebase restores existing sessions. Only the button should open the account picker.
   val user = currentUser
-  if (user == null) {
-    AuthScreen(
-      onAuthSuccess = { currentUser = Firebase.auth.currentUser },
-    )
-  } else {
-    key(user.uid) {
-      WorkLedgerAuthenticatedApp(
+  var busy by remember { mutableStateOf(false) }
+  var verifying by remember { mutableStateOf(false) }
+  var loginError by remember { mutableStateOf<String?>(null) }
+  var usedButton by remember { mutableStateOf(false) }
+  fun startLogin(explicit: Boolean) {
+    if (busy || user != null) return
+    loginError = null
+    busy = true
+    verifying = false
+    usedButton = explicit
+    onGoogleSignInClicked(context,credentialManager,
+      onAuthSuccess={
+        busy=false
+        currentUser=Firebase.auth.currentUser
+        android.widget.Toast.makeText(context,"Google से लॉगिन सफल",android.widget.Toast.LENGTH_LONG).show()
+      },
+      onAuthError={ busy=false; loginError=it },
+      scope=scope,
+      explicitButton=explicit,
+      onVerifying={ verifying=true })
+  }
+  if (user == null) loginError?.let { message ->
+    AlertDialog(onDismissRequest={loginError=null},title={ Text("Google Sign-in") },
+      text={ Text(message) },
+      confirmButton={ TextButton(onClick={startLogin(!usedButton)}) { Text("दूसरा तरीका आज़माएँ") } },
+      dismissButton={ TextButton(onClick={loginError=null}) { Text("बंद करें") } })
+  }
+  if (busy && verifying && user == null) {
+    androidx.compose.material3.LinearProgressIndicator()
+  }
+  key(user?.uid ?: LOCAL_PROFILE) {
+      WorkLedgerDashboard(
         user = user,
+        busy = busy,
+        onLogin = { startLogin(false) },
         onSignOut = {
           signOutUser(
             credentialManager = credentialManager,
@@ -117,24 +147,37 @@ private fun WorkLedgerRootApp() {
           )
         },
       )
-    }
   }
 }
 
 @Composable
-private fun WorkLedgerAuthenticatedApp(
-  user: FirebaseUser,
+internal fun WorkLedgerDashboard(
+  user: FirebaseUser?,
+  busy: Boolean,
+  onLogin: () -> Unit,
   onSignOut: () -> Unit,
 ) {
   val context = LocalContext.current
+  val profile = user?.uid ?: LOCAL_PROFILE
   val vm: WorkLedgerViewModel = viewModel(
-    key = user.uid,
+    key = profile,
     factory = viewModelFactory {
-      initializer { WorkLedgerViewModel(WorkLedgerRepository(context.applicationContext)) }
+      initializer { WorkLedgerViewModel(if(user == null) DeviceLedger(context.applicationContext) else WorkLedgerRepository(context.applicationContext)) }
     },
   )
 
   val state by vm.uiState.collectAsStateWithLifecycle()
+  val activity = context as? MainActivity
+  val request = activity?.taskRequest
+  var taskDate by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+  LaunchedEffect(profile) { if(user != null) context.stopTasks(LOCAL_PROFILE); context.syncTasks(profile) }
+  LaunchedEffect(request) {
+    if (request != null) {
+      taskDate = request.first
+      vm.selectTab(AppTab.TASKS)
+      activity?.taskRequest = null
+    }
+  }
   val snackbarHostState = remember { SnackbarHostState() }
 
   LaunchedEffect(vm) {
@@ -191,23 +234,27 @@ private fun WorkLedgerAuthenticatedApp(
   }
 
   val topTitle = when (state.activeTab) {
+    AppTab.TASKS -> "Daily Tasks"
     AppTab.YEAR -> "${state.activeYear}"
     AppTab.MONTH -> "${DateUtil.monthShortName(state.activeMonth)} ${state.activeYear}"
     AppTab.FINANCE -> "Finance"
     AppTab.ANALYTICS -> "Analytics"
   }
   val topSubtitle = when (state.activeTab) {
+    AppTab.TASKS -> "Progress & reminders"
     AppTab.YEAR -> "Yearly Overview"
     AppTab.MONTH -> "Tap a date to mark"
     AppTab.FINANCE -> "${DateUtil.monthShortName(state.activeMonth)} ${state.activeYear} • ${state.currencySymbol}"
     AppTab.ANALYTICS -> "Live KPIs & Charts"
   }
   val onPrev: (() -> Unit)? = when (state.activeTab) {
+    AppTab.TASKS -> null
     AppTab.YEAR -> { { vm.shiftYear(-1) } }
     AppTab.MONTH, AppTab.FINANCE -> { { vm.shiftMonth(-1) } }
     AppTab.ANALYTICS -> null
   }
   val onNext: (() -> Unit)? = when (state.activeTab) {
+    AppTab.TASKS -> null
     AppTab.YEAR -> { { vm.shiftYear(1) } }
     AppTab.MONTH, AppTab.FINANCE -> { { vm.shiftMonth(1) } }
     AppTab.ANALYTICS -> null
@@ -228,7 +275,9 @@ private fun WorkLedgerAuthenticatedApp(
         subtitle = topSubtitle,
         onPrev = onPrev,
         onNext = onNext,
-        isSignedIn = true,
+        isSignedIn = user != null,
+        onLogin = onLogin,
+        loginBusy = busy,
         isSyncing = state.isSyncing,
         adPreviewEnabled = state.adSlotPreviewEnabled,
         onOpenReport = { vm.toggleReportSheet(true) },
@@ -244,7 +293,7 @@ private fun WorkLedgerAuthenticatedApp(
         AdBannerSlot(enabled = state.adSlotPreviewEnabled)
         WorkLedgerBottomBar(
           activeTab = state.activeTab,
-          onSelectTab = { vm.selectTab(it) },
+        onSelectTab = { taskDate = null; vm.selectTab(it) },
         )
       }
     },
@@ -256,6 +305,7 @@ private fun WorkLedgerAuthenticatedApp(
         .padding(innerPadding),
     ) {
       when (state.activeTab) {
+        AppTab.TASKS -> DailyTasks(profile,taskDate)
         AppTab.YEAR -> YearlyOverviewScreen(
           year = state.activeYear,
           attendanceMap = state.attendanceMap,
@@ -338,8 +388,9 @@ private fun WorkLedgerAuthenticatedApp(
 
   if (state.showAccountSheet) {
     AccountBackupSheet(
-      userEmail = user.email,
-      userName = user.displayName,
+      guest = user == null,
+      userEmail = user?.email,
+      userName = user?.displayName,
       isSyncing = state.isSyncing,
       lastSyncedMillis = state.lastSyncedMillis,
       totalRecordsCount = state.attendanceMap.size + state.financeList.size + state.lendingList.size,
@@ -352,7 +403,8 @@ private fun WorkLedgerAuthenticatedApp(
       onToggleAdPreview = { vm.toggleAdSlotPreview() },
       onSignOut = {
         vm.toggleAccountSheet(false)
-        onSignOut()
+          context.stopTasks(profile)
+          onSignOut()
       },
       onDismiss = { vm.toggleAccountSheet(false) },
     )
@@ -367,7 +419,7 @@ private fun WorkLedgerAuthenticatedApp(
         Text(
           "This backup contains ${payload.attendance.size} attendance days, " +
             "${payload.finance.size} transactions, and ${payload.lending.size} lending entries. " +
-            "Matching dates/entries will be updated in your cloud account.",
+            (if(user==null) "Matching entries on this device will be updated." else "Matching dates/entries will be updated in your cloud account."),
         )
       },
       confirmButton = {

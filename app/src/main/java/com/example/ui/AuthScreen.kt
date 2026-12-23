@@ -196,6 +196,7 @@ fun AuthScreen(
             scope = scope,
             onAuthCancelled = {
               isLoading = false
+              errorMessage = "Google लॉगिन पूरा नहीं हुआ। दोबारा खाता चुनें। बार-बार ऐसा हो तो APK का SHA-1 और Google Play Services जाँचें।"
             },
           )
         },

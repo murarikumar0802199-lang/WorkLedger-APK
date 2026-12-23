@@ -1,0 +1,47 @@
+name: Verify signed WorkLedger 1.2
+on:
+  pull_request:
+    paths: ['.github/workflows/verify-1.2.yml', 'signatures/1.2.b64']
+  push:
+    branches: [daily-tasks]
+    paths: ['.github/workflows/verify-1.2.yml', 'signatures/1.2.b64']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51387484347
+          github-token: ${{ github.token }}
+          name: unsigned-for-offline-signing
+      - name: Verify signed bytes and package
+        run: |
+          echo '24ea6939e26220f6a9343eeb6028a2076220ca2d91ec285a5f5e67e8f5ca2835  unsigned-1.2.apk' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64, struct
+          data=bytearray(Path('unsigned-1.2.apk').read_bytes())
+          signature=base64.b64decode(Path('signatures/1.2.b64').read_text())
+          assert len(signature)==4096 and data[-22:-18]==b'PK\x05\x06'
+          cd=struct.unpack_from('<I',data,len(data)-6)[0]
+          struct.pack_into('<I',data,len(data)-6,cd+len(signature))
+          Path('WorkLedger-1.2.apk').write_bytes(data[:cd]+signature+data[cd:])
+          PY
+          echo '0851cbed1b1813b95b98141c175d48d09e9b05f511944d1608220899c7beaa2b  WorkLedger-1.2.apk' | sha256sum -c -
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -c -P 16 4 WorkLedger-1.2.apk
+          "$tools/apksigner" verify --verbose --print-certs WorkLedger-1.2.apk | tee verify.txt
+          grep -iq '2df7d549b0d03e6ac181eec13c8cc3a03bca7195' verify.txt
+          "$tools/aapt" dump badging WorkLedger-1.2.apk > manifest.txt
+          grep -F "package: name='com.aistudio.workledger.mkrpqt' versionCode='3' versionName='1.2'" manifest.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorkLedger-1.2-verified
+          path: WorkLedger-1.2.apk
+          if-no-files-found: error
