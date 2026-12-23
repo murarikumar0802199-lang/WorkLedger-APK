@@ -61,6 +61,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountBackupSheet(
+  guest: Boolean,
   userEmail: String?,
   userName: String?,
   isSyncing: Boolean,
@@ -97,7 +98,7 @@ fun AccountBackupSheet(
         .padding(horizontal = 20.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Text("Google Account & Backup", style = MaterialTheme.typography.headlineSmall)
+      Text(if(guest) "Device settings & backup" else "Google Account & Backup", style = MaterialTheme.typography.headlineSmall)
 
       // Profile & Cloud Sync Status Card
       Surface(
@@ -124,12 +125,12 @@ fun AccountBackupSheet(
             }
             Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = userName?.takeIf { it.isNotBlank() } ?: "Google Account",
+                text = if(guest) "Saved on this phone" else userName?.takeIf { it.isNotBlank() } ?: "Google Account",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
               )
               Text(
-                text = userEmail ?: "Connected",
+                text = if(guest) "Sign in opens separate Google account data." else userEmail ?: "Connected",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -142,13 +143,13 @@ fun AccountBackupSheet(
           ) {
             Icon(Icons.Filled.CloudDone, contentDescription = null, tint = OvertimeColor, modifier = Modifier.size(16.dp))
             Text(
-              text = "$lastSyncLabel • $totalRecordsCount records",
+              text = if (guest) "Local data • $totalRecordsCount records" else "$lastSyncLabel • $totalRecordsCount records",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
 
-          Button(
+          if (!guest) Button(
             onClick = onSyncNow,
             enabled = !isSyncing,
             modifier = Modifier.fillMaxWidth().height(48.dp).testTag("sync_now_button"),
@@ -227,7 +228,7 @@ fun AccountBackupSheet(
         )
       }
 
-      OutlinedButton(
+      if (!guest) OutlinedButton(
         onClick = { confirmSignOut = true },
         modifier = Modifier
           .fillMaxWidth()
@@ -248,7 +249,7 @@ fun AccountBackupSheet(
     AlertDialog(
       onDismissRequest = { confirmSignOut = false },
       title = { Text("Sign out of WorkLedger?") },
-      text = { Text("Your data stays safely backed up in your Google account and will restore automatically when you sign back in.") },
+      text = { Text("This will switch to local data. Sign in again to see your account entries and tasks.") },
       confirmButton = {
         TextButton(
           onClick = {

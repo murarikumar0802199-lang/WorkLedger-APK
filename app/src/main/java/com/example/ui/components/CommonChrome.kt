@@ -83,6 +83,8 @@ fun WorkLedgerTopBar(
   onPrev: (() -> Unit)? = null,
   onNext: (() -> Unit)? = null,
   isSignedIn: Boolean,
+  onLogin: () -> Unit,
+  loginBusy: Boolean,
   isSyncing: Boolean,
   adPreviewEnabled: Boolean,
   onOpenReport: () -> Unit,
@@ -166,7 +168,7 @@ fun WorkLedgerTopBar(
           )
         }
 
-        IconButton(
+        if (isSignedIn) IconButton(
           onClick = onOpenAccount,
           modifier = Modifier.testTag("open_account_button"),
         ) {
@@ -204,6 +206,10 @@ fun WorkLedgerTopBar(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
           ) {
+            if (!isSignedIn) DropdownMenuItem(
+              text = { Text("Device settings & backup") },
+              onClick = { menuExpanded=false; onOpenAccount() },
+            )
             DropdownMenuItem(
               text = { Text("Jump to Today") },
               leadingIcon = { Icon(Icons.Filled.Today, contentDescription = null) },
@@ -248,6 +254,11 @@ fun WorkLedgerTopBar(
             )
           }
         }
+        if (!isSignedIn) androidx.compose.material3.TextButton(
+          onClick = onLogin, enabled = !loginBusy,
+          contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal=6.dp),
+          modifier = Modifier.testTag("google_sign_in_button")
+        ) { Text(if (loginBusy) "…" else "Sign in", maxLines=1) }
       }
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }

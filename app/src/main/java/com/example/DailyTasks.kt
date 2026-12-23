@@ -86,7 +86,7 @@ class TaskReminder(private val ctx: Context, params: WorkerParameters) : Corouti
     override suspend fun doWork(): Result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
         val uid = inputData.getString("uid") ?: return@withContext Result.failure()
         val id = inputData.getString("task") ?: return@withContext Result.failure()
-        if (FirebaseAuth.getInstance().currentUser?.uid != uid || !ctx.enabled()) return@withContext Result.success()
+        if ((FirebaseAuth.getInstance().currentUser?.uid ?: com.example.data.LOCAL_PROFILE) != uid || !ctx.enabled()) return@withContext Result.success()
         val raw = ctx.taskPrefs(uid).getString(id,null) ?: return@withContext Result.success()
         val task = decode(id,raw)
         if (task.pending(day())) {

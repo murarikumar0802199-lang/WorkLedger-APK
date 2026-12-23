@@ -5,7 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.example.data.*
-import com.example.ui.AuthScreen
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -24,8 +25,36 @@ class LedgerAndroidTest {
     @Test fun googleButtonAndClient() {
         val c = ApplicationProvider.getApplicationContext<Context>()
         assertTrue(c.getString(R.string.default_web_client_id).endsWith(".apps.googleusercontent.com"))
-        ui.setContent { AuthScreen(onAuthSuccess={}) }
+        if (runCatching { androidx.work.WorkManager.getInstance(c) }.isFailure) {
+            androidx.work.WorkManager.initialize(c, androidx.work.Configuration.Builder().build())
+        }
+        var taps = 0
+        ui.setContent { WorkLedgerDashboard(null,false,{ taps++ },{}) }
+        ui.onNodeWithTag("nav_tab_year").assertExists()
+        ui.onNodeWithTag("nav_tab_tasks").performClick()
+        ui.onNodeWithText("+ काम जोड़ें").assertExists()
+        ui.onNodeWithTag("google_sign_in_button").performClick()
+        ui.runOnIdle { assertEquals(1,taps) }
         ui.onNodeWithTag("google_sign_in_button").assertIsEnabled().assertHasClickAction()
+    }
+    @Test fun localRecordsSurviveRestart() = runBlocking {
+        val c = ApplicationProvider.getApplicationContext<Context>()
+        val store = DeviceLedger(c)
+        store.saveAttendance(record,false).getOrThrow()
+        store.saveFinanceEntry(money[0]).getOrThrow()
+        store.saveFinanceEntry(money[1]).getOrThrow()
+        store.saveLendingEntry(loans[0]).getOrThrow()
+        val fresh = DeviceLedger(c)
+        assertEquals(iso,fresh.observeAttendance().first().single().date)
+        val entries = fresh.observeFinance().first()
+        assertEquals(2,entries.size)
+        val loan = fresh.observeLending().first().single()
+        fresh.toggleLendingStatus(loan).getOrThrow()
+        assertEquals("SETTLED",fresh.observeLending().first().single().status)
+        fresh.deleteFinanceEntry(entries.first().id).getOrThrow()
+        assertEquals(1,fresh.observeFinance().first().size)
+        fresh.deleteLendingEntry(loan.id).getOrThrow()
+        assertTrue(fresh.observeLending().first().isEmpty())
     }
     @Test fun report() {
         val r = SummaryCalculator.computeReport(date,date,mapOf(iso to record),money,loans)

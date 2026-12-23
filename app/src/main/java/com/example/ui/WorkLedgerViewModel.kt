@@ -19,7 +19,7 @@ import com.example.data.LendingEntry
 import com.example.data.SummaryCalculator
 import com.example.data.UiState
 import com.example.data.UserSettings
-import com.example.data.WorkLedgerRepository
+import com.example.data.LedgerStore
 import com.example.data.WorkplaceType
 import com.example.data.YearlyFilter
 import com.example.data.friendlyFirestoreMessage
@@ -131,7 +131,7 @@ data class WorkLedgerUiState(
 }
 
 class WorkLedgerViewModel(
-  private val repository: WorkLedgerRepository,
+  private val repository: LedgerStore,
 ) : ViewModel() {
 
   private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 16)

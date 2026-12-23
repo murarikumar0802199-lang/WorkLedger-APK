@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
-class WorkLedgerRepository(private val db: FirebaseFirestore) {
+class WorkLedgerRepository(private val db: FirebaseFirestore) : LedgerStore {
 
   constructor(context: Context) : this(
     FirebaseFirestore.getInstance(
@@ -44,7 +44,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
 
   private fun userDoc(uid: String) = db.collection("users").document(uid)
 
-  fun observeAttendance(): Flow<List<AttendanceRecord>> = flow {
+  override fun observeAttendance(): Flow<List<AttendanceRecord>> = flow {
     val uid = requireUserId()
     val path = "users/$uid/attendance"
     emitAll(
@@ -63,7 +63,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
     )
   }
 
-  fun observeFinance(): Flow<List<FinanceEntry>> = flow {
+  override fun observeFinance(): Flow<List<FinanceEntry>> = flow {
     val uid = requireUserId()
     val path = "users/$uid/finance"
     emitAll(
@@ -82,7 +82,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
     )
   }
 
-  fun observeLending(): Flow<List<LendingEntry>> = flow {
+  override fun observeLending(): Flow<List<LendingEntry>> = flow {
     val uid = requireUserId()
     val path = "users/$uid/lending"
     emitAll(
@@ -104,7 +104,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
     )
   }
 
-  fun observeSettings(): Flow<UserSettings?> = flow {
+  override fun observeSettings(): Flow<UserSettings?> = flow {
     val uid = requireUserId()
     val path = "users/$uid/profile/settings"
     emitAll(
@@ -127,7 +127,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
     )
   }
 
-  suspend fun saveAttendance(record: AttendanceRecord, existsInCloud: Boolean): Result<Unit> {
+  override suspend fun saveAttendance(record: AttendanceRecord, existsInCloud: Boolean): Result<Unit> {
     var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/attendance/${record.date}"
     return try {
       val uid = requireUserId()
@@ -186,7 +186,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
     }
   }
 
-  suspend fun saveFinanceEntry(entry: FinanceEntry): Result<Unit> {
+  override suspend fun saveFinanceEntry(entry: FinanceEntry): Result<Unit> {
     var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/finance"
     return try {
       val uid = requireUserId()
@@ -234,7 +234,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
     }
   }
 
-  suspend fun deleteFinanceEntry(entryId: String): Result<Unit> {
+  override suspend fun deleteFinanceEntry(entryId: String): Result<Unit> {
     var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/finance/$entryId"
     return try {
       val uid = requireUserId()
@@ -251,7 +251,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
     }
   }
 
-  suspend fun saveLendingEntry(entry: LendingEntry): Result<Unit> {
+  override suspend fun saveLendingEntry(entry: LendingEntry): Result<Unit> {
     var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/lending"
     return try {
       val uid = requireUserId()
@@ -305,7 +305,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
     }
   }
 
-  suspend fun toggleLendingStatus(entry: LendingEntry): Result<Unit> {
+  override suspend fun toggleLendingStatus(entry: LendingEntry): Result<Unit> {
     var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/lending/${entry.id}"
     return try {
       val uid = requireUserId()
@@ -327,7 +327,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
     }
   }
 
-  suspend fun deleteLendingEntry(entryId: String): Result<Unit> {
+  override suspend fun deleteLendingEntry(entryId: String): Result<Unit> {
     var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/lending/$entryId"
     return try {
       val uid = requireUserId()
@@ -344,7 +344,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
     }
   }
 
-  suspend fun saveSettings(settings: UserSettings, existsInCloud: Boolean): Result<Unit> {
+  override suspend fun saveSettings(settings: UserSettings, existsInCloud: Boolean): Result<Unit> {
     var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/profile/settings"
     return try {
       val uid = requireUserId()
@@ -384,7 +384,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
   /**
    * Forces a cloud sync check so the user gets immediate feedback on their backup status.
    */
-  suspend fun verifyCloudSync(): Result<Int> {
+  override suspend fun verifyCloudSync(): Result<Int> {
     var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/attendance"
     return try {
       val uid = requireUserId()
@@ -405,7 +405,7 @@ class WorkLedgerRepository(private val db: FirebaseFirestore) {
    * Restores a parsed JSON backup into Firestore cleanly using batched writes.
    * Preserves existing createdAt on docs that already exist.
    */
-  suspend fun restoreBackup(
+  override suspend fun restoreBackup(
     payload: BackupPayload,
     existingAttendanceDates: Set<String>,
     existingFinanceIds: Set<String>,
