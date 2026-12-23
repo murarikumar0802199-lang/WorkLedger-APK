@@ -105,25 +105,40 @@ private fun WorkLedgerRootApp() {
   // Firebase restores existing sessions. Only the button should open the account picker.
   val user = currentUser
   var busy by remember { mutableStateOf(false) }
+  var verifying by remember { mutableStateOf(false) }
   var loginError by remember { mutableStateOf<String?>(null) }
-  loginError?.let { message ->
+  var usedButton by remember { mutableStateOf(false) }
+  fun startLogin(explicit: Boolean) {
+    if (busy || user != null) return
+    loginError = null
+    busy = true
+    verifying = false
+    usedButton = explicit
+    onGoogleSignInClicked(context,credentialManager,
+      onAuthSuccess={
+        busy=false
+        currentUser=Firebase.auth.currentUser
+        android.widget.Toast.makeText(context,"Google से लॉगिन सफल",android.widget.Toast.LENGTH_LONG).show()
+      },
+      onAuthError={ busy=false; loginError=it },
+      scope=scope,
+      explicitButton=explicit,
+      onVerifying={ verifying=true })
+  }
+  if (user == null) loginError?.let { message ->
     AlertDialog(onDismissRequest={loginError=null},title={ Text("Google Sign-in") },
-      text={ Text(message) },confirmButton={ TextButton(onClick={loginError=null}) { Text("OK") } })
+      text={ Text(message) },
+      confirmButton={ TextButton(onClick={startLogin(!usedButton)}) { Text("दूसरा तरीका आज़माएँ") } },
+      dismissButton={ TextButton(onClick={loginError=null}) { Text("बंद करें") } })
+  }
+  if (busy && verifying && user == null) {
+    androidx.compose.material3.LinearProgressIndicator()
   }
   key(user?.uid ?: LOCAL_PROFILE) {
       WorkLedgerDashboard(
         user = user,
         busy = busy,
-        onLogin = {
-          if (!busy) {
-            busy = true
-            onGoogleSignInClicked(context,credentialManager,
-              onAuthSuccess={ busy=false; currentUser=Firebase.auth.currentUser },
-              onAuthError={ busy=false; loginError=it },
-              scope=scope,
-              onAuthCancelled={ busy=false; loginError="Sign-in cancelled. You can continue using this device." })
-          }
-        },
+        onLogin = { startLogin(false) },
         onSignOut = {
           signOutUser(
             credentialManager = credentialManager,

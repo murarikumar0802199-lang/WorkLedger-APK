@@ -6,6 +6,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.example.data.*
 import kotlinx.coroutines.runBlocking
+import com.example.auth.completeGoogleLogin
+import com.example.auth.googleRequest
 import kotlinx.coroutines.flow.first
 import org.junit.*
 import org.junit.Assert.*
@@ -55,6 +57,25 @@ class LedgerAndroidTest {
         assertEquals(1,fresh.observeFinance().first().size)
         fresh.deleteLendingEntry(loan.id).getOrThrow()
         assertTrue(fresh.observeLending().first().isEmpty())
+    }
+    @Test fun successfulAccountExchange() = runBlocking {
+        var checked = false
+        val result = completeGoogleLogin({ "fake-test-token" }, { checked && it=="fake-test-token" }, { checked=true })
+        assertNull(result)
+    }
+    @Test fun failedExchangeIsVisible() = runBlocking {
+        assertTrue(completeGoogleLogin({"test"},{false},{})!!.startsWith("FIREBASE_SESSION"))
+        assertTrue(completeGoogleLogin({"test"},{throw com.google.firebase.auth.FirebaseAuthException("ERROR_INVALID_CREDENTIAL","test")},{})!!.contains("ERROR_INVALID_CREDENTIAL"))
+        assertTrue(completeGoogleLogin({""},{true},{})!!.startsWith("GOOGLE_TOKEN"))
+        assertTrue(completeGoogleLogin({throw androidx.credentials.exceptions.GetCredentialCancellationException("closed")},{true},{})!!.contains("GOOGLE_CANCELLED"))
+    }
+    @Test fun bothGooglePickersUseWebClient() {
+        val id=ApplicationProvider.getApplicationContext<Context>().getString(R.string.default_web_client_id)
+        val first=googleRequest(id,false).credentialOptions.single() as com.google.android.libraries.identity.googleid.GetGoogleIdOption
+        assertFalse(first.filterByAuthorizedAccounts)
+        assertEquals(id, first.serverClientId)
+        val alt=googleRequest(id,true).credentialOptions.single() as com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+        assertEquals(id,alt.serverClientId)
     }
     @Test fun report() {
         val r = SummaryCalculator.computeReport(date,date,mapOf(iso to record),money,loans)
