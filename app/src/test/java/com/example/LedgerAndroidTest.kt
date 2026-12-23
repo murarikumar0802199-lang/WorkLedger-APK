@@ -45,6 +45,11 @@ class LedgerAndroidTest {
         assertTrue(JsonBackupHelper.parse("invalid").isFailure)
     }
     @Test fun createCompleteReopenDelete() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        // Robolectric does not always run the AndroidX Startup provider.
+        if (runCatching { androidx.work.WorkManager.getInstance(context) }.isFailure) {
+            androidx.work.WorkManager.initialize(context, androidx.work.Configuration.Builder().build())
+        }
         ui.setContent { DailyTasks("test-only",iso) }
         ui.onNode(hasSetTextAction()).performTextInput("Test task")
         ui.onNodeWithText("+ काम जोड़ें").performClick()
