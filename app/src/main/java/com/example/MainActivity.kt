@@ -62,8 +62,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+  var taskRequest by mutableStateOf<Pair<String, Long>?>(null)
+  private fun checkTaskIntent(input: android.content.Intent) {
+    val date = input.getStringExtra("taskDate") ?: return
+    val formatter = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+    formatter.isLenient = false
+    if (date.length == 10 && runCatching { formatter.format(formatter.parse(date)!!) }.getOrNull() == date)
+      taskRequest = date to System.nanoTime()
+  }
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    checkTaskIntent(intent)
+  }
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (savedInstanceState == null) checkTaskIntent(intent)
     enableEdgeToEdge()
     setContent {
       WorkLedgerTheme {
@@ -135,6 +148,17 @@ private fun WorkLedgerAuthenticatedApp(
   )
 
   val state by vm.uiState.collectAsStateWithLifecycle()
+  val activity = context as? MainActivity
+  val request = activity?.taskRequest
+  var taskDate by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+  LaunchedEffect(user.uid) { context.syncTasks(user.uid) }
+  LaunchedEffect(request) {
+    if (request != null) {
+      taskDate = request.first
+      vm.selectTab(AppTab.TASKS)
+      activity?.taskRequest = null
+    }
+  }
   val snackbarHostState = remember { SnackbarHostState() }
 
   LaunchedEffect(vm) {
@@ -191,23 +215,27 @@ private fun WorkLedgerAuthenticatedApp(
   }
 
   val topTitle = when (state.activeTab) {
+    AppTab.TASKS -> "Daily Tasks"
     AppTab.YEAR -> "${state.activeYear}"
     AppTab.MONTH -> "${DateUtil.monthShortName(state.activeMonth)} ${state.activeYear}"
     AppTab.FINANCE -> "Finance"
     AppTab.ANALYTICS -> "Analytics"
   }
   val topSubtitle = when (state.activeTab) {
+    AppTab.TASKS -> "Progress & reminders"
     AppTab.YEAR -> "Yearly Overview"
     AppTab.MONTH -> "Tap a date to mark"
     AppTab.FINANCE -> "${DateUtil.monthShortName(state.activeMonth)} ${state.activeYear} • ${state.currencySymbol}"
     AppTab.ANALYTICS -> "Live KPIs & Charts"
   }
   val onPrev: (() -> Unit)? = when (state.activeTab) {
+    AppTab.TASKS -> null
     AppTab.YEAR -> { { vm.shiftYear(-1) } }
     AppTab.MONTH, AppTab.FINANCE -> { { vm.shiftMonth(-1) } }
     AppTab.ANALYTICS -> null
   }
   val onNext: (() -> Unit)? = when (state.activeTab) {
+    AppTab.TASKS -> null
     AppTab.YEAR -> { { vm.shiftYear(1) } }
     AppTab.MONTH, AppTab.FINANCE -> { { vm.shiftMonth(1) } }
     AppTab.ANALYTICS -> null
@@ -244,7 +272,7 @@ private fun WorkLedgerAuthenticatedApp(
         AdBannerSlot(enabled = state.adSlotPreviewEnabled)
         WorkLedgerBottomBar(
           activeTab = state.activeTab,
-          onSelectTab = { vm.selectTab(it) },
+        onSelectTab = { taskDate = null; vm.selectTab(it) },
         )
       }
     },
@@ -256,6 +284,7 @@ private fun WorkLedgerAuthenticatedApp(
         .padding(innerPadding),
     ) {
       when (state.activeTab) {
+        AppTab.TASKS -> DailyTasks(user.uid,taskDate)
         AppTab.YEAR -> YearlyOverviewScreen(
           year = state.activeYear,
           attendanceMap = state.attendanceMap,
@@ -352,7 +381,8 @@ private fun WorkLedgerAuthenticatedApp(
       onToggleAdPreview = { vm.toggleAdSlotPreview() },
       onSignOut = {
         vm.toggleAccountSheet(false)
-        onSignOut()
+          context.stopTasks(user.uid)
+          onSignOut()
       },
       onDismiss = { vm.toggleAccountSheet(false) },
     )

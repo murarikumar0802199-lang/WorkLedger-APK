@@ -97,6 +97,7 @@ enum class AppTab(val label: String) {
   YEAR("Year"),
   MONTH("Month"),
   FINANCE("Finance"),
+  TASKS("Tasks"),
   ANALYTICS("Analytics"),
 }
 

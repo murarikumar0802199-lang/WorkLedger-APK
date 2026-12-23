@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.material.icons.filled.CheckCircle
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -269,6 +271,7 @@ fun WorkLedgerBottomBar(
         AppTab.MONTH -> if (selected) Icons.Filled.CalendarMonth else Icons.Outlined.CalendarMonth
         AppTab.FINANCE -> if (selected) Icons.Filled.Savings else Icons.Outlined.Savings
         AppTab.ANALYTICS -> if (selected) Icons.Filled.Insights else Icons.Outlined.Insights
+          AppTab.TASKS -> Icons.Filled.CheckCircle
       }
       NavigationBarItem(
         selected = selected,
