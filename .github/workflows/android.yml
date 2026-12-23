@@ -20,7 +20,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
       - name: Load optional persistent test key
         if: github.event_name != 'pull_request'
         env:
